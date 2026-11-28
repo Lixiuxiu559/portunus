@@ -27,7 +27,7 @@ test('preload 只暴露网关应用能力与固定的客户端配置通道', () 
   }
   const clientConfig = exposed.api.clientConfig;
   assert.deepEqual(Object.keys(clientConfig).sort(), [
-    'getPaths', 'readBackupClaude', 'readClaude', 'rollbackClaude', 'saveClaude',
+    'getPaths', 'readBackupClaude', 'readClaude', 'readPi', 'rollbackClaude', 'rollbackPi', 'saveClaude', 'savePi',
   ]);
   for (const fn of Object.values(clientConfig)) fn('{}');
   // 通道必须是固定白名单，渲染层无法传入路径或任意 channel
@@ -37,8 +37,11 @@ test('preload 只暴露网关应用能力与固定的客户端配置通道', () 
       'client-config:paths',
       'client-config:read-backup-claude',
       'client-config:read-claude',
+      'client-config:read-pi',
       'client-config:rollback-claude',
+      'client-config:rollback-pi',
       'client-config:save-claude',
+      'client-config:save-pi',
     ],
   );
 });

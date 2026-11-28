@@ -13,6 +13,7 @@ export default function ConfirmModal({
   description,
   confirmText = '确认',
   pendingText = '处理中…',
+  confirmVariant = 'danger',
   onConfirm,
 }) {
   const [pending, setPending] = useState(false);
@@ -44,7 +45,7 @@ export default function ConfirmModal({
             <Button slot="close" variant="secondary">
               取消
             </Button>
-            <Button variant="danger" isPending={pending} onPress={handleConfirm}>
+            <Button variant={confirmVariant} isPending={pending} onPress={handleConfirm}>
               {pending ? pendingText : confirmText}
             </Button>
           </Modal.Footer>

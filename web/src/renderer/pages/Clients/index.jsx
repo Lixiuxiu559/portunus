@@ -15,12 +15,13 @@ import PageSkeleton from '../../components/PageSkeleton';
 import AsyncContent from '../../components/AsyncContent';
 import TreeNav from './TreeNav';
 import ExamplesPane from './ExamplesPane';
-import { normalizeSearch, parseSelection, selectionSearch } from './sectionState';
+import { normalizeSearch, parseSelection, selectionHref, selectionSearch } from './sectionState';
 import { getCachedResponse } from '../../api/responseCache';
 import useDelayedFlag from '../../hooks/useDelayedFlag';
 import '../service-access.css';
 
 const ClaudeConfigPanel = lazy(() => import('./ClaudeConfigPanel'));
+const PiConfigPanel = lazy(() => import('./PiConfigPanel'));
 
 // 工作区顶部对齐视口顶部时留一点余量，和滚动目标共用同一个值
 const WORKSPACE_TOP_GAP = 8;
@@ -58,13 +59,14 @@ export default function Clients() {
   const [pendingEntry, setPendingEntry] = useState(null);
   const scrollRef = useRef(null);
   const workspaceRef = useRef(null);
+  const piConnectionRef = useRef(null);
   const lastSelection = useRef(`${selection.section}/${selection.tool}`);
   // 桌面端取实际 sidecar 地址；浏览器开发环境直连开发后端，不把 Vite 端口交给客户端。
-  const serverUrl = window.api?.getServerUrl?.() || 'http://127.0.0.1:3060';
+  const serverUrl = window.api?.getServerUrl?.() || (import.meta.env.DEV ? import.meta.env.PORTUNUS_DEV_URL : 'http://127.0.0.1:3060');
 
   const load = async (isRefresh = false) => {
     // 首次加载或没有可展示的数据时才遮蔽内容；刷新失败保留旧配置
-    const blocking = !cached && (!isRefresh || (!groups.length && !apiKey));
+    const blocking = !cached && (!isRefresh || (!groups.length && !apiKey && !configDirty));
     if (blocking) setLoading(true); else setRefreshing(true);
     const [groupResult, keyResult] = await Promise.allSettled([listGroups(), listAPIKeys()]);
     const failed = groupResult.status === 'rejected' || keyResult.status === 'rejected';
@@ -183,7 +185,7 @@ export default function Clients() {
   const navigateSelection = (next) => {
     if (next.section === selection.section && next.tool === selection.tool) return;
     // 从客户端配置切走时，先确认丢弃未保存改动；面板卸载后会自动注销 navGuard
-    if (configDirty && selection.section === 'config' && next.section !== 'config') {
+    if (configDirty && selection.section === 'config') {
       setPendingEntry(next);
       return;
     }
@@ -218,6 +220,20 @@ export default function Clients() {
   if (selectedKey) logSearch.set('api_key_id', selectedKey.id);
   const logsPath = `/logs${logSearch.size ? `?${logSearch}` : ''}`;
   const onDirtyChange = useCallback((dirty) => setConfigDirty(dirty), []);
+  const showPiConnection = () => {
+    const details = piConnectionRef.current;
+    if (!details) return;
+    details.open = true;
+    details.querySelector('summary').focus();
+  };
+  const connectionCard = (
+    <ConnectionCard
+      guide={guide} apiKey={apiKey} showKey={showKey} onToggleKey={() => setShowKey((v) => !v)}
+      loading={loading} refreshing={showRefreshing} revealKey={revealKey} loadError={loadError}
+      apiKeys={apiKeys} selectedKey={selectedKey} onSelectKey={chooseKey} keyBusy={regenerating || refreshing}
+      networkMode={networkMode} savingMode={savingMode} onSaveNetworkMode={saveNetworkMode}
+    />
+  );
 
   return (
     <div data-page-ready={!loading} className="service-page flex flex-col flex-1 min-h-0 min-w-0">
@@ -230,7 +246,7 @@ export default function Clients() {
         <Button size="md" variant="secondary" onPress={() => load(true)} isDisabled={loading || refreshing || regenerating} isPending={loading || showRefreshing} aria-label="刷新连接信息"><RefreshCw className="size-4" />{managementView ? '刷新列表' : '刷新连接'}</Button>
       </div>
 
-      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
+      <div ref={scrollRef} className={`flex-1 min-h-0 overflow-y-auto no-scrollbar${!managementView && selection.section === 'config' && selection.tool === 'pi' ? ' pi-config-scroll' : ''}`}>
         <div className="service-access-grid">
           {managementView ? (
             loading ? <PageSkeleton variant="content" /> : <>
@@ -244,23 +260,12 @@ export default function Clients() {
                 onConnect={(id) => { chooseKey(id); changeView('guides'); }} />
             </>
           ) : <>
-          <ConnectionCard
-            guide={guide}
-            apiKey={apiKey}
-            showKey={showKey}
-            onToggleKey={() => setShowKey((v) => !v)}
-            loading={loading}
-            refreshing={showRefreshing}
-            revealKey={revealKey}
-            loadError={loadError}
-            apiKeys={apiKeys}
-            selectedKey={selectedKey}
-            onSelectKey={chooseKey}
-            keyBusy={regenerating || refreshing}
-            networkMode={networkMode}
-            savingMode={savingMode}
-            onSaveNetworkMode={saveNetworkMode}
-          />
+          {selection.tool === 'pi' ? (
+            <details ref={piConnectionRef} className="service-disclosure pi-shared-connection rounded-xl bg-surface/70">
+              <summary className="px-4 py-2.5 text-sm">连接设置与访问令牌</summary>
+              {connectionCard}
+            </details>
+          ) : connectionCard}
 
           <section ref={workspaceRef} className="service-workspace rounded-2xl bg-surface/70" aria-label="接入内容">
             <TreeNav searchParams={searchParams} selection={selection} onSelect={navigateSelection} />
@@ -285,7 +290,11 @@ export default function Clients() {
                 />
               ) : (
                 <AsyncContent fallback={<PageSkeleton variant="content" />}>
-                  <ClaudeConfigPanel groups={groups} apiKey={apiKey} serverUrl={serverUrl} onDirtyChange={onDirtyChange} />
+                  {selection.tool === 'pi' ? (
+                    <PiConfigPanel groups={groups} apiKey={loadError ? '' : apiKey} apiKeyName={selectedKey?.name}
+                      onShowConnection={showPiConnection} onDirtyChange={onDirtyChange}
+                      exampleHref={selectionHref(searchParams, { section: 'examples', tool: 'pi' })} />
+                  ) : <ClaudeConfigPanel groups={groups} apiKey={apiKey} serverUrl={serverUrl} onDirtyChange={onDirtyChange} />}
                 </AsyncContent>
               )}
             </div>
@@ -298,7 +307,7 @@ export default function Clients() {
         isOpen={pendingEntry !== null}
         onOpenChange={(open) => { if (!open) setPendingEntry(null); }}
         title="切换前丢弃未保存的客户端配置？"
-        description="Claude Code 配置有未保存改动，切换后会丢失这些修改。"
+        description="当前客户端配置有未保存改动，切换后会丢失这些修改。"
         confirmText="丢弃并切换"
         onConfirm={confirmLeaveConfig}
       />

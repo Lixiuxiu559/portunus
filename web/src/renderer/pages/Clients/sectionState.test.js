@@ -17,6 +17,8 @@ test('默认选中接入示例的 API', () => {
 test('section=config 默认进入 Claude Code', () => {
   assert.deepEqual(parseSelection(params('section=config')), { section: 'config', tool: 'claude' });
   assert.deepEqual(parseSelection(params('section=config&tool=claude')), { section: 'config', tool: 'claude' });
+  assert.deepEqual(parseSelection(params('section=config&tool=pi')), { section: 'config', tool: 'pi' });
+  assert.deepEqual(parseSelection(params('section=examples&tool=pi')), { section: 'examples', tool: 'pi' });
 });
 
 test('section 下的非法 tool 回退到该分组默认项', () => {

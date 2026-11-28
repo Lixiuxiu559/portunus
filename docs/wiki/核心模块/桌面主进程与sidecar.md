@@ -12,7 +12,7 @@ Portunus 桌面端是本地网关的交付外壳：Electron 主进程负责应�
 - 主进程拉起、健康检查、重启和停止自己创建的 Go 后端；不接管其他进程。
 - 渲染层与主进程之间的固定 IPC 白名单，包括更新、监听范围、客户端配置和外部链接。
 - Vite 开发代理、打包后 `file://` 页面加载，以及主进程与 sidecar 的装配。
-- Claude Code 配置读写（`~/.claude/settings.json`）的备份、原子保存与回滚。
+- Claude Code 与 Pi 的本地配置读写、备份、原子保存与回滚。
 
 不负责或不在此展开：
 
@@ -24,7 +24,7 @@ Portunus 桌面端是本地网关的交付外壳：Electron 主进程负责应�
 关键边界：
 
 - 管理面 `/api` 仅供本机使用；局域网对外的是 `/v1` 服务面，仍需 API Key。
-- Dev 不复制、不迁移、不读取正式数据库、上游密钥或设置。唯一共享的外部用户状态是用户主动编辑的 `~/.claude/settings.json`；构建脚本和更新验收脚本另用本机更新签名私钥，Dev 应用运行时不会读取它。
+- Dev 不复制、不迁移、不读取正式数据库、上游密钥或设置。客户端配置面板会读取共享的外部客户端文件，只有主动保存或回滚才写入；构建脚本和更新验收脚本另用本机更新签名私钥，Dev 应用运行时不会读取它。
 - 不能按进程名批量结束应用。代码只停止自己 spawn 的子进程，日常停止应走托盘退出、`Cmd+Q` 或应用菜单。
 - `go run .` 是命令行后端模式，默认端口 3060、使用仓库 `data/`，不属于桌面 Dev；Vite 代理固定指向 Dev 的 13061。
 
@@ -128,7 +128,7 @@ spawn 时注入的关键变量：
 | `PORTUNUS_DATABASE_PATH` | `<userData>/data/portunus.db` |
 | `PORTUNUS_DATABASE_LOG_PATH` | `<userData>/data/portunus-log.db` |
 | `PORTUNUS_SIDECAR_DELAY_MS` | `main.js` 读取并转换为 `delayMs`，供启动竞态检查放大窗口 |
-| `PORTUNUS_CLIENT_HOME` | `client-config.js` 的 `homeDir` 覆盖，验收时可指向临时目录 |
+| `PORTUNUS_CLIENT_HOME` | 主进程读客户端文件的 home 覆盖，隔离验收时使用 |
 
 后端 stdout/stderr 由主进程转发到 Electron 控制台，前缀为 `[backend]`；侧车退出日志为 `[sidecar]`。Dev 数据目录与正式隔离，但两者都使用各自的 `userData`，不通过复制正式数据库实现。
 
@@ -140,14 +140,14 @@ spawn 时注入的关键变量：
 - 更新：`checkForUpdate`、`downloadUpdate`、`installUpdate`、`getUpdateState`、`confirmRendererReady`、`onUpdateEvent(channel, callback)`。事件 channel 只接受 `update-channels.js` 中的白名单，返回取消订阅函数。
 - 网络监听范围：`getNetworkMode`、`setNetworkMode(mode)`。
 - 服务地址：`getServerUrl()` 返回 preload 计算出的回环 URL，渲染层不能改。
-- 客户端配置：`getPaths`、`readClaude`、`readBackupClaude`、`saveClaude(text)`、`rollbackClaude`。只暴露这五个固定通道，渲染层不能传路径。
+- 客户端配置：Claude Code 的 `getPaths`、`readClaude`、`readBackupClaude`、`saveClaude(text)`、`rollbackClaude`；Pi 的 `readPi`、`savePi(revision, draft)`、`rollbackPi(revision)`。都只暴露固定通道，不接受渲染层指定的路径。
 - 外部链接：`openExternal(url)`；主进程只接受 `http://` 或 `https://`。
 
 主进程 IPC 注册位置：
 
 - `updater.register(ipcMain)`：`update:get-state`、`update:check`、`update:download`、`update:install`。
 - `app-config.register(ipcMain)`：`config:get-network-mode`；set 因需要重启后端而留在 `main.js`。
-- `client-config.register(ipcMain)`：五个 `client-config:*` 通道，统一返回 `{ ok, data }` 或 `{ ok: false, error }`，避免主进程异常直接冒泡。
+- `client-config.js` 和 `pi-config.js`：分别注册 Claude Code 和 Pi 的 `client-config:*` 通道，统一返回 `{ ok, data }` 或 `{ ok: false, error }`；Pi 文件冲突另外返回 `code: 'PI_CONFLICT'`。
 - `main.js`：`app:version`、`app:platform`、`open-external`、`config:set-network-mode`，以及 macOS 更新健康检查 `update:renderer-ready`。
 
 `update:renderer-ready` 只在 macOS 处理：要求窗口未销毁、后端已 `ready`、事件来自主 frame、frame URL（去掉 hash）等于打包后的 `index.html` 文件 URL，再交给 `mac-update-health.confirmRendererReady`。它用于向更新事务标记“新版已成功拉起”，不是普通页面初始化。
@@ -167,7 +167,7 @@ spawn 时注入的关键变量：
 
 ### Claude Code 客户端配置
 
-`client-config.js` 只支持 Claude Code，目标固定为 `<homeDir>/.claude/settings.json`，备份为同目录 `settings.json.portunus.bak`。`homeDir` 默认 `os.homedir()`，可用 `PORTUNUS_CLIENT_HOME` 覆盖；渲染层不能传入路径。
+`client-config.js` 负责 Claude Code，目标固定为 `<homeDir>/.claude/settings.json`，备份为同目录 `settings.json.portunus.bak`。`homeDir` 默认 `os.homedir()`，可用 `PORTUNUS_CLIENT_HOME` 覆盖；渲染层不能传入路径。
 
 读取与保存规则：
 
@@ -180,7 +180,14 @@ spawn 时注入的关键变量：
 - 回滚从 `.portunus.bak` 读取并重新校验，再原子写回当前真实目标；没有备份时明确报错。
 - IPC 统一包装为 `{ ok, data | error }`；JSON 解析错误只回传原因，不把可能含令牌的原文带回渲染层。
 
-关键边界：Dev 与正式版共享当前用户真实的 `~/.claude/settings.json`，这不属于应用数据隔离。开发验收应设置 `PORTUNUS_CLIENT_HOME=/tmp/...` 指向临时目录，避免改动真实客户端配置；不要靠复制正式配置来“测试”。
+关键边界：Dev 与正式版可能共享客户端文件，这不属于应用数据隔离。开发验收应使用 `PORTUNUS_CLIENT_HOME` 指向仓库 `tmp/` 内的隔离用户目录，不要复制正式配置。
+
+### Pi 客户端配置
+
+- [createPiConfig](../../../web/src/main/pi-config.js#L90) 根据主进程启动环境确定 `models.json`：隔离验收用 `PORTUNUS_CLIENT_HOME` 下的 `.pi/agent`；否则用继承的绝对 `PI_CODING_AGENT_DIR`（支持 `~/`），缺省为 `~/.pi/agent`。Pi 单独传 `--agent-dir` 或只在终端设置变量时，桌面应用无法获知，应改用手动接入。文件与备份须为普通文件；文件软链、超过 512 KiB 和非法 JSON 不在面板中自动修复。
+- [readPi](../../../web/src/main/pi-config.js#L163) 只返回 `providers.portunus` 的受管投影、凭据状态、文件路径与修订标识，不把磁盘明文凭据或其他服务商传给渲染层。标识覆盖配置与备份的内容、文件状态；保存和回滚重新核对，检测到外部变化后不覆盖，界面保留草稿并要求重读。
+- [savePi](../../../web/src/main/pi-config.js#L192) 固定使用当前桌面实例的回环 `<serverUrl>/v1` 和 `openai-completions`，合并 `providers.portunus`。保留其他服务商和仍在列表中的模型的非受管字段（比如 `compat`）；个别模型的协议或地址由 provider 统一接管。写盘会重新格式化 JSON；只在首次改写已有文件时保留原字节备份 `models.json.portunus.bak`。写入用同目录私有暂存文件与原子替换；在支持 POSIX 权限的平台，新建文件、备份和明确导入明文令牌的文件使用 `0600`。
+- [rollbackPi](../../../web/src/main/pi-config.js#L208) 只取备份中的 `providers.portunus` 恢复；若备份无该项则删除当前项，不恢复整个文件。新建时无原文件，首次保存后不能回滚。不会读写 Pi 的 `auth.json` 或 `settings.json`，也不会自动执行 Pi 或调用上游。
 
 ## 关键实现
 
@@ -194,6 +201,7 @@ spawn 时注入的关键变量：
 | sidecar 状态机 | [`createBackend`](../../../web/src/main/sidecar.js#L70)、[`spawnBackend`](../../../web/src/main/sidecar.js#L105)、[`stopAndWait`](../../../web/src/main/sidecar.js#L215)、[`restart`](../../../web/src/main/sidecar.js#L234) |
 | 托盘 | [`createTray`](../../../web/src/main/tray.js#L14) |
 | Claude Code 配置读写 | [`createClientConfig`](../../../web/src/main/client-config.js#L16)、[`saveClaude`](../../../web/src/main/client-config.js#L104)、[`rollbackClaude`](../../../web/src/main/client-config.js#L116) |
+| Pi 配置读写 | [`pi-config.js`](../../../web/src/main/pi-config.js#L90)、[受管字段校验](../../../web/src/shared/pi-models.mjs#L24) |
 | Vite 代理与开发守卫 | [`vite.config.mjs`](../../../web/vite.config.mjs#L11) |
 | Dev 打包配置 | [`electron-builder.dev.cjs`](../../../web/electron-builder.dev.cjs#L3) |
 
@@ -205,7 +213,8 @@ spawn 时注入的关键变量：
 | `PORTUNUS_SERVER_HOST` / `PORTUNUS_SERVER_PORT` | 监听 host 与端口；内部 URL 恒回环 |
 | `PORTUNUS_DATABASE_PATH` / `PORTUNUS_DATABASE_LOG_PATH` | 主库与日志库路径；由主进程按 `userData` 计算 |
 | `PORTUNUS_SIDECAR_DELAY_MS` | 冷启动延迟，供 e2e 放大竞态窗口 |
-| `PORTUNUS_CLIENT_HOME` | 覆盖 Claude 配置的 home 目录，仅用于隔离验收 |
+| `PORTUNUS_CLIENT_HOME` | 覆盖 Claude Code 与 Pi 的 home 目录，仅用于隔离验收；设置时不使用 `PI_CODING_AGENT_DIR` |
+| `PI_CODING_AGENT_DIR` | 可由主进程继承，指定 Pi 的配置目录 |
 | `config:get-network-mode` / `config:set-network-mode` | 读写 `networkMode`；set 后重启自己的后端 |
 | `update:*` | 更新状态、检查、下载、安装；Dev 实现直接报错“禁用正式更新” |
 
@@ -231,6 +240,8 @@ spawn 时注入的关键变量：
 - [web/src/main/sidecar.js](../../../web/src/main/sidecar.js)
 - [web/src/main/tray.js](../../../web/src/main/tray.js)
 - [web/src/main/client-config.js](../../../web/src/main/client-config.js)
+- [web/src/main/pi-config.js](../../../web/src/main/pi-config.js)
+- [web/src/shared/pi-models.mjs](../../../web/src/shared/pi-models.mjs)
 - [web/vite.config.mjs](../../../web/vite.config.mjs)
 - [web/electron-builder.dev.cjs](../../../web/electron-builder.dev.cjs)
 - [docs/product/DEVELOPMENT.md](../../product/DEVELOPMENT.md)

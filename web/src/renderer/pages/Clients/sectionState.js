@@ -2,8 +2,8 @@
 // URL 是唯一真相：?section=examples|config&tool=<id>；默认 examples/api 不写进 URL。
 
 export const SECTION_TOOLS = {
-  examples: ['api', 'claude', 'codex', 'opencode', 'openclaw'],
-  config: ['claude'],
+  examples: ['api', 'claude', 'codex', 'opencode', 'openclaw', 'pi'],
+  config: ['claude', 'pi'],
 };
 
 export const DEFAULT_SECTION = 'examples';

@@ -8,6 +8,7 @@ const { createBackend } = require('./sidecar');
 const { addressOf, hostFor } = require('./server-address');
 const appConfig = require('./app-config');
 const clientConfig = require('./client-config');
+const { createPiConfig } = require('./pi-config');
 const { createTray } = require('./tray');
 const { registerConfigTransfer } = require('./config-transfer');
 
@@ -158,11 +159,12 @@ function showMainWindow() {
 // ─── IPC：无编排依赖的家族由各模块 register 收口 ───
 // update:* → updater.register；
 // config:get-network-mode → app-config.register；
-// client-config:* → client-config.register。这些模块 electron-free，
+// client-config:* → Claude Code / Pi 配置模块。这些模块 electron-free，
 // register 只注入 ipcMain，注册与实现同模块（locality）。
 registerUpdate(ipcMain);
 appConfig.register(ipcMain);
 clientConfig.register(ipcMain);
+createPiConfig({ serverUrl: addressOf({ profile: runtime.profile }).url }).register(ipcMain);
 const configTransfer = registerConfigTransfer(ipcMain, {
   getWindow: () => mainWindow,
   rendererFile: path.join(__dirname, '../../dist/renderer/index.html'),

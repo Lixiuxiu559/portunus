@@ -39,7 +39,7 @@ contextBridge.exposeInMainWorld('api', {
   // 后端服务地址（固定本机）
   getServerUrl: () => SERVER_URL,
 
-  // ─── 客户端配置（仅 Claude Code，路径由主进程固定）───
+  // ─── 客户端配置（路径由主进程固定）───
   // 只暴露固定通道；渲染层不能传路径，也不存在通用 invoke。
   clientConfig: {
     getPaths: () => ipcRenderer.invoke('client-config:paths'),
@@ -47,6 +47,9 @@ contextBridge.exposeInMainWorld('api', {
     readBackupClaude: () => ipcRenderer.invoke('client-config:read-backup-claude'),
     saveClaude: (text) => ipcRenderer.invoke('client-config:save-claude', text),
     rollbackClaude: () => ipcRenderer.invoke('client-config:rollback-claude'),
+    readPi: () => ipcRenderer.invoke('client-config:read-pi'),
+    savePi: (revision, draft) => ipcRenderer.invoke('client-config:save-pi', revision, draft),
+    rollbackPi: (revision) => ipcRenderer.invoke('client-config:rollback-pi', revision),
   },
 
   // 专用固定方法，不接受 URL、文件路径、原始文件或任意 IPC channel。

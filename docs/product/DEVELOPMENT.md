@@ -24,7 +24,7 @@
 
 单实例锁在设置独立 `userData` 后获取。热开发和打包 Dev 共用一个 Dev 身份；两种 Dev 启动方式之间需先退出当前 Dev，正式版可以一直运行。Dev 不自动读取、迁移、复制正式数据库、上游密钥、设置或缓存。需要真实渠道时，在 Dev 中单独添加测试配置。
 
-「服务接入 → 客户端配置」读写当前用户真实的 `~/.claude/settings.json`，Dev 与正式版相同；首次写入前生成 `.portunus.bak`，Dev 界面会显示提示。开发验收可设置 `PORTUNUS_CLIENT_HOME=/tmp/portunus-client-home` 指向临时目录，避免改动真实客户端配置。
+「接入 → 客户端配置」操作外部客户端文件（Claude Code 的 `~/.claude/settings.json` 和 Pi 默认的 `~/.pi/agent/models.json`），不属于应用数据隔离。首次改写已有文件时生成 `.portunus.bak`，Dev 界面会显示写入提示。开发验收应从仓库根设置 `export PORTUNUS_CLIENT_HOME="$PWD/tmp/portunus-client-home"` 后再启动桌面端；该隔离目录对 Pi 优先于 `PI_CODING_AGENT_DIR`，不要用真实客户端文件验收。
 
 ## 启动方式
 

@@ -5,7 +5,7 @@ import { findClientGuide } from './tools';
 import { strategyLabels } from '../../utils/groupService';
 import { buildServiceExamples } from '../../utils/serviceAccess';
 import { CodeSample, CopyValue, DocLink, GuideStep, Note, Parameters } from './shared';
-
+import PiExample from './PiExample';
 
 /** 接入示例：模型分组 + API / 各客户端的手动配置指南。 */
 export default function ExamplesPane({
@@ -88,7 +88,7 @@ export default function ExamplesPane({
         <p className="service-examples-note">示例只生成可复制内容，不会写入客户端文件。</p>
       </div>
 
-      {tool === 'api' ? <div className="space-y-4">
+      {tool === 'pi' ? <PiExample baseUrl={guide.openAIBaseUrl} group={selected} apiKey={apiKey} logsPath={logsPath} /> : tool === 'api' ? <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-1" role="group" aria-label="API 协议">
             {examples.map((example) => <Button key={example.id} size="sm" variant={example.id === apiProtocol ? 'secondary' : 'tertiary'} aria-pressed={example.id === apiProtocol} onPress={() => setAPIProtocol(example.id)}>{example.label}</Button>)}

@@ -14,6 +14,7 @@
     },
     "files": [
       "src/main/**/*",
+      "src/shared/**/*",
       "dist/renderer/**/*",
       "!**/*.map",
       "!**/.DS_Store"

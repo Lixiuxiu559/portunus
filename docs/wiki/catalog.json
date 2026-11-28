@@ -260,6 +260,8 @@
         "web/src/main/sidecar.js",
         "web/src/main/tray.js",
         "web/src/main/client-config.js",
+        "web/src/main/pi-config.js",
+        "web/src/shared/pi-models.mjs",
         "web/vite.config.mjs",
         "web/electron-builder.dev.cjs",
         "docs/product/DEVELOPMENT.md"
@@ -279,6 +281,9 @@
         "web/src/renderer/utils/deletionImpact.js",
         "web/src/renderer/components/DeletionImpactBody.jsx",
         "web/src/renderer/pages/Clients/ClaudeConfigPanel.jsx",
+        "web/src/renderer/pages/Clients/PiConfigPanel.jsx",
+        "web/src/renderer/pages/Clients/PiModelParameters.jsx",
+        "web/src/renderer/pages/Clients/PiExample.jsx",
         "web/src/renderer/utils/claudeConfig.js",
         "web/src/renderer/pages/Channels/index.jsx",
         "web/src/renderer/pages/Models/index.jsx",

@@ -19,6 +19,7 @@ export default defineConfig({
   // 否则根绝对路径的静态资源在 file:// 下会 404。
   base: process.env.VITE_BASE ?? '/',
   root: 'src/renderer',
+  define: { 'import.meta.env.PORTUNUS_DEV_URL': JSON.stringify(devBackendUrl) },
   resolve: {
     alias: {
       // `@` 指向 renderer 根目录，便于跨目录引用公共组件
